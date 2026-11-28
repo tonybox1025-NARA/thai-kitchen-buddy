@@ -22,6 +22,7 @@ DECLARE
   v_paid numeric := 0;
   v_missing numeric := 0;
   v_charge_amount numeric := NULL;
+  v_subtotal numeric := 0;
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.staff
@@ -86,7 +87,19 @@ BEGIN
     END IF;
     IF v_live_items = 0 THEN RAISE EXCEPTION 'Empty order cannot be recorded as a sale'; END IF;
     IF v_bill.id IS NULL THEN
-      RAISE EXCEPTION 'Bill is missing; open the order and create its bill before resolving';
+      -- An order that had never reached checkout has no Bill. Reconstruct the
+      -- minimal undiscounted Bill from its preserved item rows so a manager can
+      -- resolve it days later without reopening the historical shift/table.
+      SELECT round(COALESCE(sum(qty * unit_price), 0), 2) INTO v_subtotal
+      FROM public.order_items
+      WHERE order_id = v_order.id AND status <> 'voided';
+      IF v_subtotal <= 0 THEN RAISE EXCEPTION 'Order total is zero and cannot be recorded as a sale'; END IF;
+      INSERT INTO public.bills(
+        order_id, shift_id, subtotal, total, status, cashier_id, vat_mode, vat_rate, vat_amount
+      ) VALUES (
+        v_order.id, v_order.shift_id, v_subtotal, v_subtotal, 'open', p_resolved_by,
+        'inclusive'::public.vat_mode, 7, round(v_subtotal * 7 / 107, 2)
+      ) RETURNING * INTO v_bill;
     END IF;
     SELECT COALESCE(sum(amount), 0) INTO v_paid FROM public.payments WHERE bill_id = v_bill.id;
     v_missing := round(GREATEST(0, v_bill.total - v_paid), 2);

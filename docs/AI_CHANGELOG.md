@@ -5,6 +5,7 @@
 - Agent: Codex
 - Scope: Reports navigation, current staff receivables, close-review UI, an atomic manager recovery RPC, and a keyed read-only recovery feed for Manager synchronization.
 - Decision: expose Staff Credit as a top-level Reports tab; replace acknowledgement-only close notices with guarded `Empty order`, `Staff credit`, or `Customer paid` recovery choices. A notice closes only after the source order, staff charge, or missing tender is repaired, and repeated recovery calls are idempotent.
+- Late unpaid orders that never reached checkout have no Bill. The customer-paid recovery reconstructs one undiscounted Bill from the preserved non-voided item rows, links it to the original shift, adds only the missing tender, and closes it atomically; it does not reopen the historical table or shift.
 - Verification: AI protocol guard, TypeScript, full build-enforced regression suite, and production build passed from an isolated worktree.
 - Git: `codex/staff-credit-closing-resolution`; exact commit is reported with delivery.
 - Delivery: source implementation only. Database migration, merge, Lovable publication, Manager re-import automation, and live behavior remain separate until completed and verified.
