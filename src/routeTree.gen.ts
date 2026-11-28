@@ -34,6 +34,7 @@ import { Route as PrintTestKindRouteImport } from './routes/print-test.$kind'
 import { Route as AppBillBillIdRouteImport } from './routes/_app/bill.$billId'
 import { Route as AppOrderOrderIdRouteImport } from './routes/_app/order.$orderId'
 import { Route as AppPaymentBillIdRouteImport } from './routes/_app/payment.$billId'
+import { Route as ApiPublicCloseRecoveriesRouteImport } from './routes/api/public/close-recoveries'
 import { Route as ApiPublicQrOrderRouteImport } from './routes/api/public/qr-order'
 import { Route as ApiPublicWalletRouteImport } from './routes/api/public/wallet'
 import { Route as ApiPublicWalletLineRouteImport } from './routes/api/public/wallet-line'
@@ -169,6 +170,12 @@ const AppPaymentBillIdRoute = AppPaymentBillIdRouteImport.update({
   path: '/payment/$billId',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiPublicCloseRecoveriesRoute =
+  ApiPublicCloseRecoveriesRouteImport.update({
+    id: '/api/public/close-recoveries',
+    path: '/api/public/close-recoveries',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicQrOrderRoute = ApiPublicQrOrderRouteImport.update({
   id: '/api/public/qr-order',
   path: '/api/public/qr-order',
@@ -249,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/bill/$billId': typeof AppBillBillIdRoute
   '/order/$orderId': typeof AppOrderOrderIdRoute
   '/payment/$billId': typeof AppPaymentBillIdRoute
+  '/api/public/close-recoveries': typeof ApiPublicCloseRecoveriesRoute
   '/api/public/qr-order': typeof ApiPublicQrOrderRoute
   '/api/public/wallet': typeof ApiPublicWalletRoute
   '/api/public/wallet-line': typeof ApiPublicWalletLineRoute
@@ -285,6 +293,7 @@ export interface FileRoutesByTo {
   '/bill/$billId': typeof AppBillBillIdRoute
   '/order/$orderId': typeof AppOrderOrderIdRoute
   '/payment/$billId': typeof AppPaymentBillIdRoute
+  '/api/public/close-recoveries': typeof ApiPublicCloseRecoveriesRoute
   '/api/public/qr-order': typeof ApiPublicQrOrderRoute
   '/api/public/wallet': typeof ApiPublicWalletRoute
   '/api/public/wallet-line': typeof ApiPublicWalletLineRoute
@@ -323,6 +332,7 @@ export interface FileRoutesById {
   '/_app/bill/$billId': typeof AppBillBillIdRoute
   '/_app/order/$orderId': typeof AppOrderOrderIdRoute
   '/_app/payment/$billId': typeof AppPaymentBillIdRoute
+  '/api/public/close-recoveries': typeof ApiPublicCloseRecoveriesRoute
   '/api/public/qr-order': typeof ApiPublicQrOrderRoute
   '/api/public/wallet': typeof ApiPublicWalletRoute
   '/api/public/wallet-line': typeof ApiPublicWalletLineRoute
@@ -361,6 +371,7 @@ export interface FileRouteTypes {
     | '/bill/$billId'
     | '/order/$orderId'
     | '/payment/$billId'
+    | '/api/public/close-recoveries'
     | '/api/public/qr-order'
     | '/api/public/wallet'
     | '/api/public/wallet-line'
@@ -397,6 +408,7 @@ export interface FileRouteTypes {
     | '/bill/$billId'
     | '/order/$orderId'
     | '/payment/$billId'
+    | '/api/public/close-recoveries'
     | '/api/public/qr-order'
     | '/api/public/wallet'
     | '/api/public/wallet-line'
@@ -434,6 +446,7 @@ export interface FileRouteTypes {
     | '/_app/bill/$billId'
     | '/_app/order/$orderId'
     | '/_app/payment/$billId'
+    | '/api/public/close-recoveries'
     | '/api/public/qr-order'
     | '/api/public/wallet'
     | '/api/public/wallet-line'
@@ -453,6 +466,7 @@ export interface RootRouteChildren {
   WalletRoute: typeof WalletRoute
   MenuTableCodeRoute: typeof MenuTableCodeRoute
   PrintTestKindRoute: typeof PrintTestKindRoute
+  ApiPublicCloseRecoveriesRoute: typeof ApiPublicCloseRecoveriesRoute
   ApiPublicQrOrderRoute: typeof ApiPublicQrOrderRoute
   ApiPublicWalletRoute: typeof ApiPublicWalletRoute
   ApiPublicWalletLineRoute: typeof ApiPublicWalletLineRoute
@@ -642,6 +656,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPaymentBillIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/public/close-recoveries': {
+      id: '/api/public/close-recoveries'
+      path: '/api/public/close-recoveries'
+      fullPath: '/api/public/close-recoveries'
+      preLoaderRoute: typeof ApiPublicCloseRecoveriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/qr-order': {
       id: '/api/public/qr-order'
       path: '/api/public/qr-order'
@@ -768,6 +789,7 @@ const rootRouteChildren: RootRouteChildren = {
   WalletRoute: WalletRoute,
   MenuTableCodeRoute: MenuTableCodeRoute,
   PrintTestKindRoute: PrintTestKindRoute,
+  ApiPublicCloseRecoveriesRoute: ApiPublicCloseRecoveriesRoute,
   ApiPublicQrOrderRoute: ApiPublicQrOrderRoute,
   ApiPublicWalletRoute: ApiPublicWalletRoute,
   ApiPublicWalletLineRoute: ApiPublicWalletLineRoute,

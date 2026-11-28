@@ -3,7 +3,7 @@
 ## 2026-11-28 — Surface staff credit and resolve close exceptions from Reports
 
 - Agent: Codex
-- Scope: Reports navigation, current staff receivables, close-review UI, and an atomic manager recovery RPC.
+- Scope: Reports navigation, current staff receivables, close-review UI, an atomic manager recovery RPC, and a keyed read-only recovery feed for Manager synchronization.
 - Decision: expose Staff Credit as a top-level Reports tab; replace acknowledgement-only close notices with guarded `Empty order`, `Staff credit`, or `Customer paid` recovery choices. A notice closes only after the source order, staff charge, or missing tender is repaired, and repeated recovery calls are idempotent.
 - Verification: AI protocol guard, TypeScript, full build-enforced regression suite, and production build passed from an isolated worktree.
 - Git: `codex/staff-credit-closing-resolution`; exact commit is reported with delivery.
