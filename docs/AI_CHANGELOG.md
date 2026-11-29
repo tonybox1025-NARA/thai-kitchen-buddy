@@ -1,5 +1,14 @@
 # Shared AI Change Log
 
+## 2026-11-28 — Expand Staff Credit into employee charge details
+
+- Agent: Codex
+- Scope: POS Reports Staff Credit tab and period Staff Credit card
+- Decision: reuse the existing read-only `staff_tab_unpaid_details` RPC; clicking an employee expands their unpaid order number, Bangkok timestamp, subtotal, discount, and outstanding amount without changing financial records
+- Verification: dedicated Staff Credit drill-down regression guard, TypeScript, full regression suite, and production build
+- Delivery: pending PR, merge, and Lovable publication
+- Follow-up: verify one employee row against the existing Tables → Staff tab balance after publication
+
 ## 2026-11-28 — Surface staff credit and resolve close exceptions from Reports
 
 - Agent: Codex
