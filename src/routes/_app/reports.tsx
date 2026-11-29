@@ -736,6 +736,7 @@ function Reports() {
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="history">{t("rep_bill_history")}</TabsTrigger>
           <TabsTrigger value="sales_history">Sales History</TabsTrigger>
+          <TabsTrigger value="staff_credit">Staff Credit</TabsTrigger>
           <TabsTrigger value="item_sales">{t("item_sales")}</TabsTrigger>
           <TabsTrigger value="cancelled">{t("rep_cancelled")}</TabsTrigger>
           <TabsTrigger value="loyalty_audit">{t("rep_loyalty_audit")}</TabsTrigger>
@@ -748,6 +749,10 @@ function Reports() {
 
         <TabsContent value="sales_history" className="mt-4">
           <SalesHistoryTab buildReport={buildReport} restaurantName={restaurantName} />
+        </TabsContent>
+
+        <TabsContent value="staff_credit" className="mt-4">
+          <StaffReceivablesTab />
         </TabsContent>
 
         <TabsContent value="item_sales" className="mt-4">
@@ -1242,6 +1247,61 @@ function PeriodSalesHistory({ mode, buildReport, range, custom }: { mode: Period
 }
 
 type StaffOutstanding = { staff_id: string; staff_name: string; outstanding: number; unpaid_count: number; oldest_charge: string | null };
+
+function StaffReceivablesTab() {
+  const { lang } = useI18n();
+  const th = lang === "th";
+  const [rows, setRows] = useState<StaffOutstanding[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    setError(null);
+    const { data, error } = await supabase.rpc("staff_tab_summary");
+    if (error) {
+      setError(error.message);
+      setRows([]);
+      return;
+    }
+    setRows(((data ?? []) as StaffOutstanding[])
+      .filter((row) => Number(row.outstanding) > 0)
+      .sort((a, b) => Number(b.outstanding) - Number(a.outstanding)));
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const total = (rows ?? []).reduce((sum, row) => sum + Number(row.outstanding || 0), 0);
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+        <div>
+          <CardTitle className="text-base">{th ? "เครดิตพนักงาน / ลูกหนี้พนักงาน" : "Staff credit / employee receivables"}</CardTitle>
+          <p className="mt-1 text-xs text-muted-foreground">{th ? "ยอดค้างชำระปัจจุบัน แยกตามพนักงาน" : "Current outstanding balances by employee"}</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => void load()}>{th ? "รีเฟรช" : "Refresh"}</Button>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {rows === null && <p className="text-muted-foreground">{th ? "กำลังโหลด…" : "Loading…"}</p>}
+        {error && <p className="text-destructive">{error}</p>}
+        {rows && !error && rows.length === 0 && <p className="text-muted-foreground">{th ? "ไม่มียอดค้างชำระของพนักงาน" : "No outstanding staff credit"}</p>}
+        {rows?.map((row) => (
+          <div key={row.staff_id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+            <span className="font-medium">
+              {row.staff_name}
+              <span className="ml-2 text-xs font-normal text-muted-foreground">
+                {row.unpaid_count} {th ? "รายการ" : "unpaid"}{row.oldest_charge ? ` · ${th ? "เก่าสุด" : "oldest"} ${bangkokDateKey(new Date(row.oldest_charge))}` : ""}
+              </span>
+            </span>
+            <span className="text-lg font-bold tabular-nums">{thb(Number(row.outstanding))}</span>
+          </div>
+        ))}
+        {rows && rows.length > 0 && <div className="border-t pt-3"><Row label={th ? "ยอดค้างชำระรวม" : "Total outstanding"} value={thb(total)} bold /></div>}
+        <p className="pt-2 text-xs text-muted-foreground">
+          {th ? "การรับชำระหรือดูรายการออเดอร์แต่ละรายการ ให้เปิด Tables → Staff tab" : "To collect payment or inspect individual orders, open Tables → Staff tab."}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
 
 /**
  * Period activity comes straight from ReportData (same per-shift builder as
