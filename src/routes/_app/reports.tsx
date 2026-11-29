@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { DateRange } from "react-day-picker";
-import { PencilLine, ArrowRight, Download, XCircle, Printer, Search } from "lucide-react";
+import { PencilLine, ArrowRight, ChevronDown, ChevronRight, Download, XCircle, Printer, Search } from "lucide-react";
 import { bucketizeQr, parseBuckets, type QrBucketTotal, type QrTimeBucket } from "@/lib/qr-buckets";
 import { canPrintDirect, enqueueDurablePrint, preparePayloadForOutbox, type CounterPrintPayload } from "@/lib/counter-printer";
 import { shiftIdsFor } from "@/lib/dash-range";
@@ -1247,24 +1247,105 @@ function PeriodSalesHistory({ mode, buildReport, range, custom }: { mode: Period
 }
 
 type StaffOutstanding = { staff_id: string; staff_name: string; outstanding: number; unpaid_count: number; oldest_charge: string | null };
+type StaffChargeDetail = {
+  charge_id: string;
+  staff_id: string;
+  staff_name: string;
+  order_number: string | null;
+  subtotal: number;
+  discount_amount: number;
+  amount: number;
+  charged_at: string;
+};
+
+function StaffOutstandingRows({ rows, charges, expandedStaff, onToggle }: {
+  rows: StaffOutstanding[];
+  charges: StaffChargeDetail[];
+  expandedStaff: Set<string>;
+  onToggle: (staffId: string) => void;
+}) {
+  const { lang } = useI18n();
+  const th = lang === "th";
+
+  return rows.map((row) => {
+    const expanded = expandedStaff.has(row.staff_id);
+    const staffCharges = charges.filter((charge) => charge.staff_id === row.staff_id);
+    return (
+      <div key={row.staff_id} className="overflow-hidden rounded-lg border">
+        <button type="button" className="flex w-full items-center justify-between gap-3 p-3 text-left transition-colors hover:bg-muted/50"
+          aria-expanded={expanded} onClick={() => onToggle(row.staff_id)}>
+          <span className="flex min-w-0 items-center gap-2 font-medium">
+            {expanded ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
+            <span className="min-w-0">
+              <span className="block truncate">{row.staff_name}</span>
+              <span className="block text-xs font-normal text-muted-foreground">
+                {row.unpaid_count} {th ? "รายการ" : "unpaid"}{row.oldest_charge ? ` · ${th ? "เก่าสุด" : "oldest"} ${bangkokDateKey(new Date(row.oldest_charge))}` : ""}
+              </span>
+            </span>
+          </span>
+          <span className="shrink-0 text-lg font-bold tabular-nums">{thb(Number(row.outstanding))}</span>
+        </button>
+        {expanded && (
+          <div className="space-y-2 border-t bg-muted/20 p-3">
+            {staffCharges.length === 0 ? (
+              <p className="text-xs text-muted-foreground">{th ? "ไม่พบรายละเอียดรายการ" : "No charge details found."}</p>
+            ) : staffCharges.map((charge) => (
+              <div key={charge.charge_id} className="rounded-md border bg-background p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-semibold">{charge.order_number ?? (th ? "รายการพนักงาน" : "Staff charge")}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {new Date(charge.charged_at).toLocaleString(th ? "th-TH" : "en-GB", { timeZone: "Asia/Bangkok" })}
+                    </div>
+                  </div>
+                  <div className="font-bold tabular-nums">{thb(Number(charge.amount))}</div>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                  <span className="text-muted-foreground">{th ? "ยอดก่อนลด" : "Subtotal"}</span>
+                  <span className="text-right tabular-nums">{thb(Number(charge.subtotal))}</span>
+                  <span className="text-muted-foreground">{th ? "ส่วนลด" : "Discount"}</span>
+                  <span className="text-right tabular-nums">{thb(Number(charge.discount_amount))}</span>
+                  <span className="font-medium">{th ? "ยอดค้าง" : "Outstanding"}</span>
+                  <span className="text-right font-bold tabular-nums">{thb(Number(charge.amount))}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  });
+}
 
 function StaffReceivablesTab() {
   const { lang } = useI18n();
   const th = lang === "th";
   const [rows, setRows] = useState<StaffOutstanding[] | null>(null);
+  const [charges, setCharges] = useState<StaffChargeDetail[]>([]);
+  const [expandedStaff, setExpandedStaff] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
     setError(null);
-    const { data, error } = await supabase.rpc("staff_tab_summary");
-    if (error) {
-      setError(error.message);
+    const [{ data: summary, error: summaryError }, { data: details, error: detailsError }] = await Promise.all([
+      supabase.rpc("staff_tab_summary"),
+      supabase.rpc("staff_tab_unpaid_details"),
+    ]);
+    if (summaryError || detailsError) {
+      setError((summaryError ?? detailsError)?.message ?? "Unable to load staff credit");
       setRows([]);
+      setCharges([]);
       return;
     }
-    setRows(((data ?? []) as StaffOutstanding[])
+    setRows(((summary ?? []) as StaffOutstanding[])
       .filter((row) => Number(row.outstanding) > 0)
       .sort((a, b) => Number(b.outstanding) - Number(a.outstanding)));
+    setCharges(((details ?? []) as StaffChargeDetail[]).map((charge) => ({
+      ...charge,
+      subtotal: Number(charge.subtotal),
+      discount_amount: Number(charge.discount_amount),
+      amount: Number(charge.amount),
+    })));
   };
 
   useEffect(() => { void load(); }, []);
@@ -1283,17 +1364,11 @@ function StaffReceivablesTab() {
         {rows === null && <p className="text-muted-foreground">{th ? "กำลังโหลด…" : "Loading…"}</p>}
         {error && <p className="text-destructive">{error}</p>}
         {rows && !error && rows.length === 0 && <p className="text-muted-foreground">{th ? "ไม่มียอดค้างชำระของพนักงาน" : "No outstanding staff credit"}</p>}
-        {rows?.map((row) => (
-          <div key={row.staff_id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-            <span className="font-medium">
-              {row.staff_name}
-              <span className="ml-2 text-xs font-normal text-muted-foreground">
-                {row.unpaid_count} {th ? "รายการ" : "unpaid"}{row.oldest_charge ? ` · ${th ? "เก่าสุด" : "oldest"} ${bangkokDateKey(new Date(row.oldest_charge))}` : ""}
-              </span>
-            </span>
-            <span className="text-lg font-bold tabular-nums">{thb(Number(row.outstanding))}</span>
-          </div>
-        ))}
+        {rows && <StaffOutstandingRows rows={rows} charges={charges} expandedStaff={expandedStaff} onToggle={(staffId) => setExpandedStaff((current) => {
+          const next = new Set(current);
+          if (next.has(staffId)) next.delete(staffId); else next.add(staffId);
+          return next;
+        })} />}
         {rows && rows.length > 0 && <div className="border-t pt-3"><Row label={th ? "ยอดค้างชำระรวม" : "Total outstanding"} value={thb(total)} bold /></div>}
         <p className="pt-2 text-xs text-muted-foreground">
           {th ? "การรับชำระหรือดูรายการออเดอร์แต่ละรายการ ให้เปิด Tables → Staff tab" : "To collect payment or inspect individual orders, open Tables → Staff tab."}
@@ -1312,16 +1387,32 @@ function StaffCreditCard({ r }: { r: ReportData }) {
   const { lang } = useI18n();
   const th = lang === "th";
   const [rows, setRows] = useState<StaffOutstanding[] | null>(null);
+  const [charges, setCharges] = useState<StaffChargeDetail[]>([]);
+  const [expandedStaff, setExpandedStaff] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const { data, error } = await supabase.rpc("staff_tab_summary");
+      const [{ data: summary, error: summaryError }, { data: details, error: detailsError }] = await Promise.all([
+        supabase.rpc("staff_tab_summary"),
+        supabase.rpc("staff_tab_unpaid_details"),
+      ]);
       if (cancelled) return;
-      if (error) { setError(error.message); setRows([]); return; }
-      setRows(((data ?? []) as StaffOutstanding[]).filter((row) => Number(row.outstanding) > 0)
+      if (summaryError || detailsError) {
+        setError((summaryError ?? detailsError)?.message ?? "Unable to load staff credit");
+        setRows([]);
+        setCharges([]);
+        return;
+      }
+      setRows(((summary ?? []) as StaffOutstanding[]).filter((row) => Number(row.outstanding) > 0)
         .sort((a, b) => Number(b.outstanding) - Number(a.outstanding)));
+      setCharges(((details ?? []) as StaffChargeDetail[]).map((charge) => ({
+        ...charge,
+        subtotal: Number(charge.subtotal),
+        discount_amount: Number(charge.discount_amount),
+        amount: Number(charge.amount),
+      })));
     })();
     return () => { cancelled = true; };
   }, []);
@@ -1349,17 +1440,11 @@ function StaffCreditCard({ r }: { r: ReportData }) {
           {rows && !error && rows.length === 0 && <p className="text-muted-foreground">{th ? "ไม่มียอดค้างชำระของพนักงาน" : "No outstanding staff credit"}</p>}
           {rows && rows.length > 0 && (
             <>
-              {rows.map((row) => (
-                <div key={row.staff_id} className="flex justify-between gap-3">
-                  <span>
-                    {row.staff_name}
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      ({row.unpaid_count} {th ? "รายการ" : "unpaid"}{row.oldest_charge ? ` · ${th ? "เก่าสุด" : "oldest"} ${bangkokDateKey(new Date(row.oldest_charge))}` : ""})
-                    </span>
-                  </span>
-                  <span>{thb(Number(row.outstanding))}</span>
-                </div>
-              ))}
+              <StaffOutstandingRows rows={rows} charges={charges} expandedStaff={expandedStaff} onToggle={(staffId) => setExpandedStaff((current) => {
+                const next = new Set(current);
+                if (next.has(staffId)) next.delete(staffId); else next.add(staffId);
+                return next;
+              })} />
               <div className="border-t pt-2"><Row label={th ? "ยอดค้างชำระรวม" : "Total outstanding"} value={thb(totalOutstanding)} bold /></div>
             </>
           )}
