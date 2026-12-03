@@ -41,6 +41,25 @@ type SetComponentAgg = {
   qty: number;
 };
 
+type AddonAgg = {
+  parent_menu_id: string | null;
+  parent_name_th: string;
+  parent_name_en: string;
+  option_id: string | null;
+  option_name: string;
+  group_name: string | null;
+  price: number;
+  qty: number;
+};
+
+type StoredModifier = {
+  option_id?: string | null;
+  option_name?: string | null;
+  group_name?: string | null;
+  price?: number | string | null;
+  qty?: number | string | null;
+};
+
 type StoredSetItem = { id?: string | null; th?: string | null; en?: string | null };
 type StoredSetConfig = {
   main?: StoredSetItem | null;
@@ -79,6 +98,41 @@ function addSetComponent(
   });
 }
 
+// Add-ons chosen on a dish (order_items.modifiers). The dish unit_price already
+// includes their price, so they carry no revenue here; Manager uses them only
+// to deduct each add-on recipe from stock. Free options (price 0) are sent too.
+function addAddon(
+  map: Map<string, AddonAgg>,
+  parent: { menu_id?: string | null; name_th?: string | null; name_en?: string | null; qty?: number | null },
+  modifier: StoredModifier | null | undefined,
+) {
+  if (!modifier || typeof modifier !== "object") return;
+  const parentQty = Number(parent.qty) || 0;
+  const modifierQty = Number(modifier.qty);
+  const qty = parentQty * (Number.isFinite(modifierQty) && modifierQty > 0 ? modifierQty : 1);
+  if (qty <= 0) return;
+  const optionName = String(modifier.option_name || "").trim();
+  if (!optionName) return;
+  const optionId = modifier.option_id || null;
+  const price = Number(modifier.price) || 0;
+  const key = [parent.menu_id || parent.name_en || parent.name_th, optionId || optionName, price].join("::");
+  const current = map.get(key);
+  if (current) {
+    current.qty += qty;
+    return;
+  }
+  map.set(key, {
+    parent_menu_id: parent.menu_id || null,
+    parent_name_th: String(parent.name_th || parent.name_en || ""),
+    parent_name_en: String(parent.name_en || parent.name_th || ""),
+    option_id: optionId,
+    option_name: optionName,
+    group_name: modifier.group_name ? String(modifier.group_name) : null,
+    price,
+    qty,
+  });
+}
+
 export const Route = createFileRoute("/api/public/item-sales/$date")({
   server: {
     handlers: {
@@ -95,34 +149,53 @@ export const Route = createFileRoute("/api/public/item-sales/$date")({
         const sb = supabase as any;
 
         const [openedFrom, openedBefore] = bangkokDayUtcBounds(date);
-        const { data: shifts } = await sb.from("shifts").select("id")
-          .gte("opened_at", openedFrom).lt("opened_at", openedBefore);
+        const { data: shifts } = await sb
+          .from("shifts")
+          .select("id")
+          .gte("opened_at", openedFrom)
+          .lt("opened_at", openedBefore);
         const shiftIds = (shifts ?? []).map((s: any) => s.id);
-        if (shiftIds.length === 0) return json({ date, has_data: false, item_count: 0, items: [] });
+        if (shiftIds.length === 0)
+          return json({ date, has_data: false, item_count: 0, items: [], set_components: [], addons: [] });
 
         const [{ data: bills }, { data: staffCharges }] = await Promise.all([
-          sb.from("bills").select("order_id").in("shift_id", shiftIds).in("status", ["paid", "partial_refund", "refunded"]).not("is_test", "is", true),
+          sb
+            .from("bills")
+            .select("order_id")
+            .in("shift_id", shiftIds)
+            .in("status", ["paid", "partial_refund", "refunded"])
+            .not("is_test", "is", true),
           sb.from("staff_tab_charges").select("order_id").in("shift_id", shiftIds).neq("status", "voided"),
         ]);
         const staffOrderIds = new Set((staffCharges ?? []).map((charge: any) => charge.order_id).filter(Boolean));
-        const orderIds = [...new Set([
-          ...(bills ?? []).map((bill: any) => bill.order_id),
-          ...staffOrderIds,
-        ].filter(Boolean))] as string[];
-        if (orderIds.length === 0) return json({ date, has_data: false, item_count: 0, items: [] });
+        const orderIds = [
+          ...new Set([...(bills ?? []).map((bill: any) => bill.order_id), ...staffOrderIds].filter(Boolean)),
+        ] as string[];
+        if (orderIds.length === 0)
+          return json({ date, has_data: false, item_count: 0, items: [], set_components: [], addons: [] });
 
-        const { data: items } = await sb.from("order_items")
-          .select("order_id,menu_id,name_th,name_en,qty,unit_price,unit_cost,set_config")
-          .in("order_id", orderIds).neq("status", "voided");
+        const { data: items } = await sb
+          .from("order_items")
+          .select("order_id,menu_id,name_th,name_en,qty,unit_price,unit_cost,set_config,modifiers")
+          .in("order_id", orderIds)
+          .neq("status", "voided");
 
         const agg = new Map<string, Agg>();
         const setComponents = new Map<string, SetComponentAgg>();
+        const addons = new Map<string, AddonAgg>();
         for (const it of (items ?? []) as any[]) {
           const qty = Number(it.qty) || 0;
           const key = it.menu_id ?? `__name__${it.name_th}`;
           let row = agg.get(key);
           if (!row) {
-            row = { menu_id: it.menu_id ?? null, name_th: it.name_th, name_en: it.name_en, qty: 0, revenue: 0, cost: 0 };
+            row = {
+              menu_id: it.menu_id ?? null,
+              name_th: it.name_th,
+              name_en: it.name_en,
+              qty: 0,
+              revenue: 0,
+              cost: 0,
+            };
             agg.set(key, row);
           }
           row.qty += qty;
@@ -141,6 +214,10 @@ export const Route = createFileRoute("/api/public/item-sales/$date")({
           } else if (setConfig?.rice === "porridge") {
             addSetComponent(setComponents, it, "rice", { th: "ข้าวต้ม", en: "Rice Porridge" });
           }
+
+          if (Array.isArray(it.modifiers)) {
+            for (const modifier of it.modifiers as StoredModifier[]) addAddon(addons, it, modifier);
+          }
         }
 
         const rows = [...agg.values()].sort((a, b) => b.qty - a.qty);
@@ -155,6 +232,9 @@ export const Route = createFileRoute("/api/public/item-sales/$date")({
           // Component rows carry no extra revenue. Manager uses them only to
           // deduct the exact recipes selected inside each sold SET.
           set_components: [...setComponents.values()],
+          // Add-on rows carry no extra revenue either (unit_price includes
+          // them). Manager uses them only to deduct each add-on recipe.
+          addons: [...addons.values()],
         });
       },
     },
