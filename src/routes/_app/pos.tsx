@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
@@ -61,6 +61,10 @@ function PosPage() {
   const [banner, setBanner] = useState<{ tableCode: string; key: number } | null>(null);
   const [specialOrders, setSpecialOrders] = useState<SpecialOrder[]>(() => readDeviceCache<SpecialOrder[]>(SPECIAL_ORDERS_CACHE_KEY) ?? []);
   const [takeoutOpen, setTakeoutOpen] = useState(false);
+  // Guard against double-firing the special-order create button (touchscreen ghost
+  // taps / rapid re-taps). Without this, two orders race and one is left empty.
+  const creatingSpecialRef = useRef(false);
+  const [creatingSpecial, setCreatingSpecial] = useState<"takeout" | "staff_meal" | null>(null);
   // Table view filter: show all tables, only free ones, or only in-use ones (MERI-style).
   const [tableFilter, setTableFilter] = useState<"all" | "available" | "occupied">("all");
   const [combineOpen, setCombineOpen] = useState(false);
@@ -240,36 +244,46 @@ function PosPage() {
 
   const createSpecialOrder = async (source: "takeout" | "staff_meal") => {
     if (!staff) return;
-    if (isOffline()) { toast.error(t("err_offline")); return; }
-    // Requires an open register/shift.
-    const { data: shifts, error: shiftError } = await supabase.from("shifts").select("id")
-      .eq("status", "open").order("opened_at", { ascending: false }).limit(1);
-    const shift = shifts?.[0] ?? null;
-    if (shiftError) { toast.error(localizeError(shiftError, lang, "load")); return; }
-    if (!shift) {
-      toast.error(t("rep_open_register_first"));
-      nav({ to: "/register" });
-      return;
+    // Re-entrancy lock: a second tap (or ghost touch event) while the first create
+    // is still in flight would open a duplicate empty order. Ignore it.
+    if (creatingSpecialRef.current) return;
+    creatingSpecialRef.current = true;
+    setCreatingSpecial(source);
+    try {
+      if (isOffline()) { toast.error(t("err_offline")); return; }
+      // Requires an open register/shift.
+      const { data: shifts, error: shiftError } = await supabase.from("shifts").select("id")
+        .eq("status", "open").order("opened_at", { ascending: false }).limit(1);
+      const shift = shifts?.[0] ?? null;
+      if (shiftError) { toast.error(localizeError(shiftError, lang, "load")); return; }
+      if (!shift) {
+        toast.error(t("rep_open_register_first"));
+        nav({ to: "/register" });
+        return;
+      }
+      // Count all existing orders of this source to determine next number
+      const { count } = await supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("source", source);
+      const nextNum = (count ?? 0) + 1;
+      const prefix = source === "takeout" ? "TO" : "ST";
+      const orderNumber = `${prefix}-${String(nextNum).padStart(3, "0")}`;
+
+      const { data: order, error } = await (supabase.from("orders") as any).insert({
+        opened_by: staff.id,
+        shift_id: shift?.id,
+        source,
+        order_number: orderNumber,
+      }).select("id").single();
+
+      if (error || !order) { toast.error(localizeError(error, lang, "order")); return; }
+      if (source === "takeout") setTakeoutOpen(false);
+      nav({ to: "/order/$orderId", params: { orderId: order.id } });
+    } finally {
+      creatingSpecialRef.current = false;
+      setCreatingSpecial(null);
     }
-    // Count all existing orders of this source to determine next number
-    const { count } = await supabase
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .eq("source", source);
-    const nextNum = (count ?? 0) + 1;
-    const prefix = source === "takeout" ? "TO" : "ST";
-    const orderNumber = `${prefix}-${String(nextNum).padStart(3, "0")}`;
-
-    const { data: order, error } = await (supabase.from("orders") as any).insert({
-      opened_by: staff.id,
-      shift_id: shift?.id,
-      source,
-      order_number: orderNumber,
-    }).select("id").single();
-
-    if (error || !order) { toast.error(localizeError(error, lang, "order")); return; }
-    if (source === "takeout") setTakeoutOpen(false);
-    nav({ to: "/order/$orderId", params: { orderId: order.id } });
   };
 
   const loadStaffTabs = async () => {
@@ -591,8 +605,11 @@ function PosPage() {
             ))}
           </div>
           <DialogFooter>
-            <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={() => void createSpecialOrder("takeout")}>
-              <Plus className="mr-2 h-4 w-4" />{lang === "th" ? "ออเดอร์เทคอะเวย์ใหม่" : "New takeout order"}
+            <Button className="w-full bg-blue-600 hover:bg-blue-700" disabled={creatingSpecial !== null} onClick={() => void createSpecialOrder("takeout")}>
+              {creatingSpecial === "takeout"
+                ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+                : <Plus className="mr-2 h-4 w-4" />}
+              {lang === "th" ? "ออเดอร์เทคอะเวย์ใหม่" : "New takeout order"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,5 +1,18 @@
 # Shared AI Change Log
 
+## 2026-12-18 — Fix duplicate takeout orders and auto-save in-progress receipt drafts
+
+- Agent: Claude
+- Scope: POS Tables → takeout order creation (`src/routes/_app/pos.tsx`) and the customer-receipt / tax-invoice form (`src/routes/_app/receipts.tsx`)
+- Problem 1: tapping "New takeout order" could fire twice (touchscreen ghost/rapid taps). Because `createSpecialOrder` is async (count → insert), the two calls raced and left one empty "ghost" order — sometimes even sharing a receipt number (observed TO-301/302, TO-273/274, duplicate TO-287).
+- Decision 1: add a re-entrancy lock (`creatingSpecialRef`, released in `finally`) and disable the button while a create is in flight, so each tap creates exactly one order. No schema change.
+- Problem 2: customer info typed into the invoice form lived only in component state, so stepping away mid-entry (opening a new table, etc.) discarded everything and forced a full retype.
+- Decision 2: auto-save the in-progress buyer form to localStorage on every edit; restore it on mount/search; show an "unsaved draft restored" banner with a Start-over button; clear the draft once the record is committed to the server. localStorage-based so it also survives an app reload and works offline. No schema change.
+- Verification: two new regression guards (`verify-takeout-single-create.mjs`, `verify-receipt-draft-autosave.mjs`) wired into `verify:regressions`; TypeScript, full build-enforced regression suite, and production build passed from an isolated worktree. Live UI not exercised to avoid inserting real orders into production.
+- Git: `claude/fix-takeout-dup-and-receipt-draft`; exact commit reported with delivery.
+- Delivery: source implementation only; merge and Lovable publication are separate.
+- Follow-up: cancel the one empty `TO-301` order left open in production; confirm with counter staff after publication that a single takeout order opens per tap and that a half-typed invoice resumes.
+
 ## 2026-11-28 — Expand Staff Credit into employee charge details
 
 - Agent: Codex

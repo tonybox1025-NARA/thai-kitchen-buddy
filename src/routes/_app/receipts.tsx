@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Download, Printer, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Download, Printer, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -93,6 +93,44 @@ const emptyBuyer: BuyerForm = {
   customer_email: "",
   customer_phone: "",
 };
+
+// Auto-saved, unsaved customer-info draft. Lets staff step away (open a new table,
+// etc.) mid-entry and resume where they left off instead of retyping everything.
+// Survives navigation away and even an app reload/crash. One active draft at a time.
+const RECEIPT_DRAFT_KEY = "lonmoh:receipt-buyer-draft:v1";
+type ReceiptDraft = { receiptNumber: string; query: string; buyer: BuyerForm };
+
+function isSameBuyer(a: BuyerForm, b: BuyerForm) {
+  return (Object.keys(a) as (keyof BuyerForm)[]).every((k) => a[k] === b[k]);
+}
+
+function readReceiptDraft(): ReceiptDraft | null {
+  try {
+    const raw = localStorage.getItem(RECEIPT_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ReceiptDraft;
+    if (!parsed?.receiptNumber || !parsed?.buyer) return null;
+    return { ...parsed, buyer: { ...emptyBuyer, ...parsed.buyer } };
+  } catch {
+    return null;
+  }
+}
+
+function writeReceiptDraft(draft: ReceiptDraft) {
+  try {
+    localStorage.setItem(RECEIPT_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    /* storage full or unavailable — draft is best-effort */
+  }
+}
+
+function clearReceiptDraft() {
+  try {
+    localStorage.removeItem(RECEIPT_DRAFT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 function cleanReceiptNumber(value: string) {
   return value
@@ -190,11 +228,15 @@ function ReceiptsPage() {
   const [buyer, setBuyer] = useState<BuyerForm>(emptyBuyer);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [restoredDraft, setRestoredDraft] = useState(false);
+  // While true, the buyer-persisting effect is suppressed so that programmatic
+  // buyer updates (search results / draft restore) don't rewrite the draft.
+  const applyingRef = useRef(false);
 
   const copy = (th: string, en: string) => (lang === "th" ? th : en);
 
-  const search = async () => {
-    const receiptNumber = cleanReceiptNumber(query);
+  const search = async (rawQuery: string = query) => {
+    const receiptNumber = cleanReceiptNumber(rawQuery);
     if (!receiptNumber) return;
     setLoading(true);
     try {
@@ -265,25 +307,75 @@ function ReceiptsPage() {
         seller: settings as Seller,
         record,
       });
-      setBuyer(
-        record
-          ? {
-              customer_type: record.customer_type,
-              customer_name: record.customer_name,
-              customer_address: record.customer_address,
-              customer_tax_id: record.customer_tax_id ?? "",
-              customer_branch_label: record.customer_branch_label ?? "Head Office / สำนักงานใหญ่",
-              customer_branch_number: record.customer_branch_number ?? "00000",
-              customer_email: record.customer_email ?? "",
-              customer_phone: record.customer_phone ?? "",
-            }
-          : emptyBuyer,
-      );
+      const savedBuyer: BuyerForm = record
+        ? {
+            customer_type: record.customer_type,
+            customer_name: record.customer_name,
+            customer_address: record.customer_address,
+            customer_tax_id: record.customer_tax_id ?? "",
+            customer_branch_label: record.customer_branch_label ?? "Head Office / สำนักงานใหญ่",
+            customer_branch_number: record.customer_branch_number ?? "00000",
+            customer_email: record.customer_email ?? "",
+            customer_phone: record.customer_phone ?? "",
+          }
+        : emptyBuyer;
+      // Unsaved local edits (a draft) for this receipt take precedence over the
+      // server snapshot so staff resume exactly where they left off.
+      const draft = readReceiptDraft();
+      const hasDraft = !!draft && draft.receiptNumber === receiptNumber && !isSameBuyer(draft.buyer, savedBuyer);
+      applyingRef.current = true;
+      setBuyer(hasDraft ? draft!.buyer : savedBuyer);
+      setRestoredDraft(hasDraft);
     } catch (error) {
       toast.error(localizeError(error, lang, "load"));
     } finally {
       setLoading(false);
     }
+  };
+
+  // On first mount, if an unsaved draft exists (staff stepped away mid-entry),
+  // reload that receipt and restore their in-progress customer info.
+  useEffect(() => {
+    const draft = readReceiptDraft();
+    if (!draft) return;
+    setQuery(draft.query);
+    void search(draft.query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist every edit to the customer form as an unsaved draft. Skipped for
+  // programmatic updates (search results / restore) and for an empty form.
+  useEffect(() => {
+    if (applyingRef.current) {
+      applyingRef.current = false;
+      return;
+    }
+    if (!data) return;
+    if (isSameBuyer(buyer, emptyBuyer)) {
+      clearReceiptDraft();
+      setRestoredDraft(false);
+      return;
+    }
+    writeReceiptDraft({ receiptNumber: data.bill.receipt_number, query, buyer });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buyer, data]);
+
+  const discardDraft = () => {
+    clearReceiptDraft();
+    setRestoredDraft(false);
+    applyingRef.current = true;
+    setBuyer(data?.record
+      ? {
+          customer_type: data.record.customer_type,
+          customer_name: data.record.customer_name,
+          customer_address: data.record.customer_address,
+          customer_tax_id: data.record.customer_tax_id ?? "",
+          customer_branch_label: data.record.customer_branch_label ?? "Head Office / สำนักงานใหญ่",
+          customer_branch_number: data.record.customer_branch_number ?? "00000",
+          customer_email: data.record.customer_email ?? "",
+          customer_phone: data.record.customer_phone ?? "",
+        }
+      : emptyBuyer);
   };
 
   const validate = () => {
@@ -331,6 +423,11 @@ function ReceiptsPage() {
         .select("id")
         .single();
       if (error) throw error;
+      // Committed to the server — the local draft is no longer needed. Suppress the
+      // persist effect that the setData below would otherwise trigger.
+      clearReceiptDraft();
+      setRestoredDraft(false);
+      applyingRef.current = true;
       setData({ ...data, record: { id: saved.id, ...buyer } });
       toast.success(copy("บันทึกใบเสร็จแล้ว", "Receipt saved"));
       return true;
@@ -501,7 +598,20 @@ function ReceiptsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>{copy("ข้อมูลลูกค้า", "Customer information")}</CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle>{copy("ข้อมูลลูกค้า", "Customer information")}</CardTitle>
+                {restoredDraft && (
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                      {copy("กู้คืนข้อมูลที่ยังไม่ได้บันทึก", "Unsaved draft restored")}
+                    </span>
+                    <Button variant="ghost" size="sm" onClick={discardDraft}>
+                      <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                      {copy("เริ่มใหม่", "Start over")}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
