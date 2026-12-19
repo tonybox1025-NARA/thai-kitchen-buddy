@@ -1,8 +1,10 @@
 import type { KitchenTicketData, KitchenItem } from "@/lib/print/types";
+import { printBurmeseEnabled } from "@/lib/print/print-prefs";
 
 function displayName(it: KitchenItem): { primary: string; secondary?: string } {
   const primary = it.name_en ?? it.name;
-  const secondary = it.name_my && it.name_my !== primary ? it.name_my : undefined;
+  const secondary =
+    printBurmeseEnabled() && it.name_my && it.name_my !== primary ? it.name_my : undefined;
   return { primary, secondary };
 }
 

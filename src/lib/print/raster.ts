@@ -1,4 +1,5 @@
 import { bkkParts } from "@/lib/bkk-time";
+import { printBurmeseEnabled } from "@/lib/print/print-prefs";
 /**
  * Image-based ESC/POS composer — renders the whole receipt / kitchen ticket onto
  * an offscreen canvas, then thresholds it to 1-bit and emits it as an ESC/POS
@@ -723,6 +724,7 @@ export async function buildKitchen(p: KitchenPayload): Promise<Uint8Array> {
   await ensureFonts();
   const d = new Doc(120);
   const sentAt = p.sent_at ? new Date(p.sent_at) : new Date();
+  const burmeseOn = printBurmeseEnabled();
   const isQr = p.source === "qr";
   const isCounter =
     p.footer === "counter" ||
@@ -785,8 +787,9 @@ export async function buildKitchen(p: KitchenPayload): Promise<Uint8Array> {
         d.feed(5);
       }
     } else {
-      // Every operational ticket needs Burmese, including FRONT/counter items.
-      if (my && my !== th) d.text(my, S.myBold);
+      // Burmese line under the Thai name on every operational ticket (FRONT/counter
+      // included) — unless this device has turned Burmese off in POS settings.
+      if (burmeseOn && my && my !== th) d.text(my, S.myBold);
       if (it.notes) d.text(`   ** ${it.notes} **`, S.norm);
     }
     const modifiers = it.modifiers ?? [];

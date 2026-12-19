@@ -64,6 +64,7 @@ import {
 import type { PrintJob } from "@/lib/print/types";
 import { ReceiptPreview72, receiptToHtml } from "@/components/print/ReceiptPreview72";
 import { KitchenTicketPreview72, kitchenToHtml } from "@/components/print/KitchenTicketPreview72";
+import { printBurmeseEnabled, setPrintBurmeseEnabled } from "@/lib/print/print-prefs";
 import {
   sampleReceipt,
   sampleKitchen,
@@ -1793,8 +1794,14 @@ function DirectPrintCard() {
   const { t } = useI18n();
   const [transport, setTransport] = useState<PrintTransport>(getPrintTransport());
   const [link, setLink] = useState<CounterLink>(getCounterLink());
+  const [burmese, setBurmese] = useState<boolean>(printBurmeseEnabled());
   const [busy, setBusy] = useState<string | null>(null);
   const native = canPrintDirect();
+
+  const chooseBurmese = (on: boolean) => {
+    setPrintBurmeseEnabled(on);
+    setBurmese(on);
+  };
 
   const chooseTransport = (direct: boolean) => {
     const next: PrintTransport = direct ? "direct" : "queue";
@@ -1900,6 +1907,16 @@ function DirectPrintCard() {
             </p>
           </div>
           <Switch checked={link === "usb"} onCheckedChange={chooseLink} disabled={!native} />
+        </div>
+        <div className="flex items-center justify-between">
+          <div>
+            <Label>Print Burmese on tickets · พิมพ์ภาษาพม่าบนใบออเดอร์</Label>
+            <p className="text-xs text-muted-foreground">
+              On = Burmese line under the Thai name (kitchen &amp; front, incl. QR orders).
+              Off = Thai only. Per device.
+            </p>
+          </div>
+          <Switch checked={burmese} onCheckedChange={chooseBurmese} />
         </div>
         <div className="flex flex-wrap gap-2 pt-1">
           <Button variant="outline" size="sm" onClick={testCounter} disabled={!native || !!busy}>
