@@ -1,5 +1,16 @@
 # Shared AI Change Log
 
+## 2026-12-19 — Per-device toggle to hide Burmese on kitchen/front tickets (Android v1.1.98)
+
+- Agent: Claude
+- Scope: raster ticket composer (`src/lib/print/raster.ts`), on-screen kitchen preview (`src/components/print/KitchenTicketPreview72.tsx`), POS Settings → "Direct printing (this device)" (`src/routes/_app/settings.tsx`), new per-device preference (`src/lib/print/print-prefs.ts`)
+- Problem: staff found three languages on each operational ticket too cluttered and asked to pause the Burmese (`name_my`) line.
+- Decision: POS-placed orders, crew reprints, and QR orders all render through the same `buildKitchen`, so gate the Burmese line on a single render-time check. Backed by a per-device localStorage flag (`print_burmese`), defaulting ON so behavior is unchanged until a device turns it off in Settings. No DB, printer-config, QR-server, or menu-data change; Thai (and English on sets) stay as-is.
+- Verification: updated `verify-kitchen-ticket-hierarchy.mjs` guard to the gated line; TypeScript, full build-enforced regression suite, and `build:android` passed from an isolated worktree. Signed release APK reports versionCode 100 / v1.1.98, signing certificate SHA-256 `301d4796a027c686d9e5b58146e49f6d645448d5ceb9b01279b68272409f39d3` (matching v1.1.97), and file SHA-256 `eee6cb5595d2d9578ad28aea4cdb0183cbf92af824e90687be312e42bcefbc0e`. Live printing not exercised (APK-only path).
+- Git: `claude/android-v1.1.98`.
+- Delivery: source merged; released as `LONMOH-POS-v1.1.98.apk`. Reaches devices after staff tap "Check for updates"; Burmese disappears only once a device flips the new switch off.
+- Follow-up: on the printing SUNMI(s), turn "Print Burmese on tickets" off and confirm a kitchen and a QR ticket print Thai only.
+
 ## 2026-12-18 — Fix duplicate takeout orders and auto-save in-progress receipt drafts
 
 - Agent: Claude
