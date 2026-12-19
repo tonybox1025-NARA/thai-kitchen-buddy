@@ -14,7 +14,7 @@ const checks = [
   [raster.includes("addon: { size: SIZE.addon, bold: false }"), "add-on menu text and price remain regular weight"],
   [raster.includes("d.addon(`${on}${qs}`, ps)"), "add-ons use the large-plus layout with separate price"],
   [raster.includes("ctx.fillText(right, WIDTH - PAD_X"), "add-on price stays right-aligned"],
-  [raster.includes("if (my && my !== th) d.text(my, S.myBold)"), "Myanmar main-menu line remains printed"],
+  [raster.includes("burmeseOn && my && my !== th) d.text(my, S.myBold)"), "Myanmar main-menu line prints when the device toggle is on"],
   [posOrder.includes("set_config: sc"), "staff POS tickets carry SET choices"],
   [posOrder.includes("set_config: item.set_config ?? null"), "counter reprints carry SET choices"],
   [qrOrder.includes("set_config: entry.row.set_config"), "customer QR tickets carry SET choices"],
