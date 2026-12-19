@@ -1,5 +1,10 @@
 # Shared AI Change Log
 
+## 2026-12-20 — Require a topping on egg rice menus (code prepared, NOT deployed)
+
+- Agent: Claude Code; local branch `claude/egg-rice-require-topping-20261220` (push denied). QR menu API sets min_select 1 and the staff order screen blocks adding when an add-on group with kitchen_name `เนื้อ` has no pick. Not type-checked or built (no node_modules on this machine). Needs: owner applies, checks, publishes; APK only for the SUNMI screen.
+- Production data the same day: the 5 egg rice flavour menus ฿59, each topping adds its own price (40 / 50 / 110), max 3.
+
 ## 2026-12-19 — Per-device toggle to hide Burmese on kitchen/front tickets (Android v1.1.98)
 
 - Agent: Claude

@@ -132,7 +132,10 @@ export const Route = createFileRoute("/api/public/qr-menu/$tableCode")({
                   link.menu_id === "8299f129-5397-4ef7-a1d1-0f94760bd85a" &&
                   link.group_id === "d547bf00-8241-451b-8ed9-9c01678f8ce8"
                     ? 1
-                    : 0,
+                    : // Egg-rice meat groups: the customer must pick at least one.
+                      (g as { kitchen_name?: string | null }).kitchen_name === "เนื้อ"
+                      ? 1
+                      : 0,
               });
             }
           }

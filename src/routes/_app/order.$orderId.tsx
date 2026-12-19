@@ -470,6 +470,17 @@ function OrderPage() {
   const addToOrder = async () => {
     if (!selected) return;
     if (isOffline()) { toast.error(t("err_offline")); return; }
+    // Egg-rice meat groups: at least one topping is required.
+    if (
+      addonGroups.some(
+        (group) =>
+          group.kitchen_name === "เนื้อ" &&
+          !Array.from(selectedAddons.values()).some((a) => a.group_id === group.id),
+      )
+    ) {
+      toast.error(lang === "th" ? "กรุณาเลือกท็อปปิ้งอย่างน้อย 1 อย่าง" : "Please choose at least one topping");
+      return;
+    }
     const addonsArr = Array.from(selectedAddons.values());
     const addonPrice = addonsArr.reduce((s, a) => s + a.price, 0);
     // A featured "Today's Special" price applies on every channel — charge it
