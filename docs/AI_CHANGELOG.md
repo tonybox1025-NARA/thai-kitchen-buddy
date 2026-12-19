@@ -1,9 +1,10 @@
 # Shared AI Change Log
 
-## 2026-12-20 — Require a topping on egg rice menus (code prepared, NOT deployed)
+## 2026-12-20 — Khai Yerm egg rice: require a topping, plus the record of the same day's menu data
 
-- Agent: Claude Code; local branch `claude/egg-rice-require-topping-20261220` (push denied). QR menu API sets min_select 1 and the staff order screen blocks adding when an add-on group with kitchen_name `เนื้อ` has no pick. Not type-checked or built (no node_modules on this machine). Needs: owner applies, checks, publishes; APK only for the SUNMI screen.
-- Production data the same day: the 5 egg rice flavour menus ฿59, each topping adds its own price (40 / 50 / 110), max 3.
+- Agent: Claude Code. Branch `claude/egg-rice-khai-yerm-20261220`, handed to the owner as a patch (push denied).
+- Code (NOT deployed): an add-on group with kitchen_name `เนื้อ` needs at least one pick, in the QR menu API, the QR order API (server check) and the staff order screen. Any future group with that kitchen name becomes required too. Type check and `npm run build` passed; the minimum itself is not live-verified.
+- Data (already live): category `🥚 ข้าวไข่ข้น`; plain egg rice ฿59 and 5 flavour menus ฿59 (กะเพรากรอบ, ผัดกระเทียม, คั่วพริกเกลือ, ต้มยำแห้ง, ลาบทอด), meat names in the menu names; toppings +40 larb / +50 / +110 crispy pork, max 3. Paired, pork belly and standalone crispy pork menus were removed or closed. `supabase/scripts/pos-khai-yerm-*.sql` are the history of those writes: do not rerun them.
 
 ## 2026-12-19 — Per-device toggle to hide Burmese on kitchen/front tickets (Android v1.1.98)
 
