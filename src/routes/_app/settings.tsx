@@ -197,9 +197,11 @@ type AddonGroup = {
   id: string;
   name: string;
   kitchen_name: string | null;
+  min_select?: number;
+  max_select?: number;
   addon_options: AddonOption[];
 };
-type EditAddonGroup = { id?: string; name: string; kitchen_name: string; options: AddonOption[] };
+type EditAddonGroup = { id?: string; name: string; kitchen_name: string; min_select: number; max_select: number; options: AddonOption[] };
 
 function SettingsPage() {
   const { t } = useI18n();
@@ -2372,7 +2374,8 @@ function IngredientsSection({
 
 // ── Add-ons tab ───────────────────────────────────────────────────────────────
 function AddonsTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const L = (th: string, en: string) => (lang === "th" ? th : en);
   const db = supabase as any;
   const [groups, setGroups] = useState<AddonGroup[]>([]);
   const [editGroup, setEditGroup] = useState<EditAddonGroup | null>(null);
@@ -2387,13 +2390,15 @@ function AddonsTab() {
   }, []);
 
   const openAdd = () =>
-    setEditGroup({ name: "", kitchen_name: "", options: [{ name: "", price: 0 }] });
+    setEditGroup({ name: "", kitchen_name: "", min_select: 0, max_select: 1, options: [{ name: "", price: 0 }] });
 
   const openEdit = (g: AddonGroup) =>
     setEditGroup({
       id: g.id,
       name: g.name,
       kitchen_name: g.kitchen_name ?? "",
+      min_select: g.min_select ?? 0,
+      max_select: g.max_select ?? 1,
       options: g.addon_options.map((o) => ({ id: o.id, name: o.name, price: o.price })),
     });
 
@@ -2404,9 +2409,18 @@ function AddonsTab() {
       return;
     }
 
+    const choiceCount = editGroup.options.filter((o) => !o._deleted && o.name.trim()).length;
+    const maxSelect = Math.max(1, Math.floor(editGroup.max_select));
+    const minSelect = Math.max(0, Math.floor(editGroup.min_select));
+    if (minSelect > maxSelect || minSelect > choiceCount) {
+      toast.error(L("ขั้นต่ำต้องไม่เกินจำนวนสูงสุดและจำนวนตัวเลือก", "Minimum cannot exceed the maximum or the number of options"));
+      return;
+    }
     const groupPayload = {
       name: editGroup.name.trim(),
       kitchen_name: editGroup.kitchen_name.trim() || null,
+      min_select: minSelect,
+      max_select: maxSelect,
     };
 
     let groupId = editGroup.id;
@@ -2575,6 +2589,26 @@ function AddonsTab() {
                   setEditGroup((p) => (p ? { ...p, kitchen_name: e.target.value } : p))
                 }
               />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {(["min_select", "max_select"] as const).map((field) => (
+                <div key={field}>
+                  <Label>
+                    {field === "min_select"
+                      ? L("ต้องเลือกขั้นต่ำ (0 = ไม่บังคับ)", "Minimum choices (0 = optional)")
+                      : L("เลือกได้สูงสุด", "Maximum choices")}
+                  </Label>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={field === "min_select" ? 0 : 1}
+                    value={editGroup?.[field] ?? 0}
+                    onChange={(e) =>
+                      setEditGroup((p) => (p ? { ...p, [field]: Number(e.target.value) } : p))
+                    }
+                  />
+                </div>
+              ))}
             </div>
 
             <div className="space-y-2">

@@ -1,5 +1,9 @@
 # Shared AI Change Log
 
+## 2026-12-20 — Add-on groups get a "minimum choices" setting (code prepared, NOT deployed)
+
+- Agent: Claude Code. New column `addon_groups.min_select` (migration `20261220090000`), Min/Max inputs in Settings → Add-ons, enforced on the staff screen, QR menu API and QR order API. Replaces the earlier `kitchen_name = เนื้อ` rule; the migration sets min 1 on those egg rice groups only. Apply the migration before publishing. Type check and build passed; not live-verified.
+
 ## 2026-12-20 — Egg rice pictures cut out on white, salt-and-chilli added (production data, owner-requested)
 
 - Agent: Claude Code. All 5 sauce menus now use a cut-out on white. คั่วพริกเกลือ uses a picture the owner sent that looks to be from the internet; replace with an own photo when possible. Uploaded via the Manager form (not saved), `image_url` set in POS and Manager.

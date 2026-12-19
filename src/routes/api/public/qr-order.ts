@@ -255,14 +255,15 @@ export const Route = createFileRoute("/api/public/qr-order")({
           .in("menu_id", [...new Set(menuIds)]);
         if (addonLinksErr)
           return new Response(`DB error: ${addonLinksErr.message}`, { status: 500 });
-        // Egg-rice meat groups (kitchen_name "เนื้อ") need at least one pick.
-        const { data: meatGroups, error: meatGroupsErr } = await (supabase as any)
-          .from("addon_groups")
-          .select("id")
-          .eq("kitchen_name", "เนื้อ");
-        if (meatGroupsErr)
-          return new Response(`DB error: ${meatGroupsErr.message}`, { status: 500 });
-        const requiredGroupIds = new Set((meatGroups ?? []).map((g: { id: string }) => g.id));
+        const linkedIds = [...new Set((addonLinks ?? []).map((l: { group_id: string }) => l.group_id))];
+        const { data: linkedGroups, error: linkedGroupsErr } = linkedIds.length
+          ? await (supabase as any).from("addon_groups").select("*").in("id", linkedIds)
+          : { data: [], error: null };
+        if (linkedGroupsErr)
+          return new Response(`DB error: ${linkedGroupsErr.message}`, { status: 500 });
+        const minByGroup = new Map<string, number>(
+          (linkedGroups ?? []).map((g: { id: string; min_select?: number }) => [g.id, Number(g.min_select ?? 0)]),
+        );
         const linksByMenu = new Map<string, { group_id: string; min_select: number }[]>();
         for (const link of addonLinks ?? []) {
           const links = linksByMenu.get(link.menu_id) ?? [];
@@ -272,9 +273,7 @@ export const Route = createFileRoute("/api/public/qr-order")({
               link.menu_id === "8299f129-5397-4ef7-a1d1-0f94760bd85a" &&
               link.group_id === "d547bf00-8241-451b-8ed9-9c01678f8ce8"
                 ? 1
-                : requiredGroupIds.has(link.group_id)
-                  ? 1
-                  : 0,
+                : (minByGroup.get(link.group_id) ?? 0),
           });
           linksByMenu.set(link.menu_id, links);
         }
