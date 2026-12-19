@@ -1,5 +1,9 @@
 # Shared AI Change Log
 
+## 2026-12-20 — Pictures on 4 egg rice sauce menus (production data, owner-requested)
+
+- Agent: Claude Code. Uploaded to Manager `menu-images` through the Manager menu form (not saved), then `image_url` set in POS and Manager for ลาบทอด, กะเพรากรอบ, ผัดกระเทียม, ต้มยำแห้ง. คั่วพริกเกลือ has no picture yet. Rollback: clear `image_url`.
+
 ## 2026-12-20 — Egg rice sauce menus named ข้าวไข่ข้น + sauce (production data, owner-requested)
 
 - Agent: Claude Code. POS and Manager: e.g. `ข้าวไข่ข้น + กะเพรากรอบ (หมูสับ/ไก่สับ/หมูกรอบ)` / `Creamy Omelette Rice + Crispy Basil (...)`. Names only.
