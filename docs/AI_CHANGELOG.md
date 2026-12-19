@@ -1,5 +1,9 @@
 # Shared AI Change Log
 
+## 2026-12-20 — Egg rice pictures cut out on white, salt-and-chilli added (production data, owner-requested)
+
+- Agent: Claude Code. All 5 sauce menus now use a cut-out on white. คั่วพริกเกลือ uses a picture the owner sent that looks to be from the internet; replace with an own photo when possible. Uploaded via the Manager form (not saved), `image_url` set in POS and Manager.
+
 ## 2026-12-20 — Pictures on 4 egg rice sauce menus (production data, owner-requested)
 
 - Agent: Claude Code. Uploaded to Manager `menu-images` through the Manager menu form (not saved), then `image_url` set in POS and Manager for ลาบทอด, กะเพรากรอบ, ผัดกระเทียม, ต้มยำแห้ง. คั่วพริกเกลือ has no picture yet. Rollback: clear `image_url`.
