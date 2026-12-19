@@ -1,5 +1,9 @@
 # Shared AI Change Log
 
+## 2026-12-20 — Egg rice sauce menus named ข้าวไข่ข้น + sauce (production data, owner-requested)
+
+- Agent: Claude Code. POS and Manager: e.g. `ข้าวไข่ข้น + กะเพรากรอบ (หมูสับ/ไก่สับ/หมูกรอบ)` / `Creamy Omelette Rice + Crispy Basil (...)`. Names only.
+
 ## 2026-12-20 — Plain egg rice renamed ข้าวไข่ข้น Original (production data, owner-requested)
 
 - Agent: Claude Code. POS and Manager: `ข้าวไข่ข้นเปล่า` → `ข้าวไข่ข้น Original` / `Original Creamy Omelette Rice`. Name only.
