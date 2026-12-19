@@ -1,5 +1,9 @@
 # Shared AI Change Log
 
+## 2026-12-20 — Plain egg rice renamed ข้าวไข่ข้น Original (production data, owner-requested)
+
+- Agent: Claude Code. POS and Manager: `ข้าวไข่ข้นเปล่า` → `ข้าวไข่ข้น Original` / `Original Creamy Omelette Rice`. Name only.
+
 ## 2026-12-20 — Khai Yerm egg rice: require a topping, plus the record of the same day's menu data
 
 - Agent: Claude Code. Branch `claude/egg-rice-khai-yerm-20261220`, handed to the owner as a patch (push denied).
