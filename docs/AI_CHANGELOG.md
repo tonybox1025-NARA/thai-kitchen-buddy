@@ -1,8 +1,13 @@
 # Shared AI Change Log
 
-## 2026-12-20 — Add-on groups get a "minimum choices" setting (code prepared, NOT deployed)
+## 2026-12-19 — Add-on groups get a "minimum choices" setting (DEPLOYED)
 
-- Agent: Claude Code. New column `addon_groups.min_select` (migration `20261220090000`), Min/Max inputs in Settings → Add-ons, enforced on the staff screen, QR menu API and QR order API. Replaces the earlier `kitchen_name = เนื้อ` rule; the migration sets min 1 on those egg rice groups only. Apply the migration before publishing. Type check and build passed; not live-verified.
+- Agent: Claude Opus 4.8 (landed the patch handed over by Claude Code / Jenerae).
+- Scope: new column `addon_groups.min_select`, Min/Max inputs in Settings → Add-ons, enforced on the staff order screen (`order.$orderId.tsx`), QR menu API (`qr-menu.$tableCode.ts`) and QR order API (`qr-order.ts`, server-side 400 reject). Replaces the earlier hardcoded `kitchen_name = เนื้อ` rule; any future group with a minimum becomes required too.
+- DB: `min_select integer NOT NULL DEFAULT 0 CHECK (>=0)` applied directly to the POS Supabase via the Lovable connector (verified: column present, the 5 egg-rice meat groups `kitchen_name='เนื้อ'` set to min 1, no other group affected). This table is supabase-migrations-managed (not in `drizzle/schema.ts`); the change is NOT recorded in `drizzle/migrations`, so if a future Lovable migration ever errors on an already-existing object, contact Lovable support. The `supabase/migrations/20261220090000_addon_group_min_select.sql` record is idempotent.
+- Verification: tsc clean + full build-enforced regression suite + vite/nitro build passed from isolated worktree. Live ordering flow (actually blocking an add) not exercised to avoid writing real production orders.
+- Delivery: merged to main → Lovable (`Thai Harmony POS` 36755238) synced + deployed for the QR/web side; staff order screen + Settings Min/Max UI ship in the new Android APK.
+- Follow-up: on a SUNMI, confirm an egg-rice sauce dish can't be added without a meat pick, and 1–3 picks work; other menus unchanged.
 
 ## 2026-12-20 — Egg rice pictures cut out on white, salt-and-chilli added (production data, owner-requested)
 
