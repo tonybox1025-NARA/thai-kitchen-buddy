@@ -1,5 +1,12 @@
 # Shared AI Change Log
 
+## 2026-12-19 — Release add-on minimum-choices on Android v1.1.99
+
+- Agent: Claude Opus 4.8.
+- Packages the min_select feature (staff order-screen enforcement + Settings → Add-ons Min/Max) into Android v1.1.99.
+- Build: versionCode 101 / versionName 1.1.99, signing certificate SHA-256 `301d4796a027c686d9e5b58146e49f6d645448d5ceb9b01279b68272409f39d3` (matches v1.1.98 → upgrades in place), file SHA-256 `fa829cab86d31421c4680d09525bc0c99ce792b18d591667d9c70a915033f0b0`. Released as `LONMOH-POS-v1.1.99.apk`; reaches devices after staff tap "Check for updates".
+- QR/web side already shipped via the Lovable deploy of the same source.
+
 ## 2026-12-19 — Add-on groups get a "minimum choices" setting (DEPLOYED)
 
 - Agent: Claude Opus 4.8 (landed the patch handed over by Claude Code / Jenerae).
