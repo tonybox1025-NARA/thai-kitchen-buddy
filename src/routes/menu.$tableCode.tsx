@@ -57,10 +57,11 @@ type FeaturedSection = {
   emoji: string | null;
   menu_ids: string[];
 };
-type AddonOption = { id: string; name: string; price: number };
+type AddonOption = { id: string; name: string; name_en?: string | null; price: number };
 type AddonGroup = {
   id: string;
   name: string;
+  name_en?: string | null;
   kitchen_name: string | null;
   max_select: number;
   min_select: number;
@@ -1465,7 +1466,7 @@ function CustomerMenu() {
                         return (
                           <div key={group.id}>
                             <div className="flex items-center justify-between mb-1.5">
-                              <p className="text-sm font-medium">{group.name}</p>
+                              <p className="text-sm font-medium">{lang === "en" ? group.name_en || group.name : group.name}</p>
                               {min > 0 ? (
                                 <span
                                   className={`text-xs font-semibold ${inGroup >= min ? "text-green-600" : "text-orange-600"}`}
@@ -1500,7 +1501,7 @@ function CustomerMenu() {
                                     >
                                       {selected && <Check className="h-3 w-3 text-white" />}
                                     </span>
-                                    <span className="flex-1">{opt.name}</span>
+                                    <span className="flex-1">{lang === "en" ? opt.name_en || opt.name : opt.name}</span>
                                     {opt.price > 0 && (
                                       <span className="text-muted-foreground shrink-0">
                                         +฿{opt.price}

@@ -115,7 +115,7 @@ export const Route = createFileRoute("/api/public/qr-menu/$tableCode")({
           if (groupIds.length > 0) {
             const { data: groups } = await db
               .from("addon_groups")
-              .select("*, addon_options(id, name, price)")
+              .select("*, addon_options(id, name, name_en, price)")
               .in("id", groupIds);
             for (const g of (groups ?? []) as { id: string }[]) groupById.set(g.id, g);
           }
