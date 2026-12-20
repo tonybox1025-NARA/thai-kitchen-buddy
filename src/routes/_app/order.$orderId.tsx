@@ -99,7 +99,7 @@ type ItemDiscount = {
   qty: number; type: "percent" | "fixed"; value: number; amount: number; reason: string | null;
 };
 type AddonOption = { id: string; name: string; price: number };
-type AddonGroup = { id: string; name: string; kitchen_name: string | null; max_select: number; addon_options: AddonOption[] };
+type AddonGroup = { id: string; name: string; kitchen_name: string | null; max_select: number; min_select?: number; addon_options: AddonOption[] };
 type SelectedAddon = { group_id: string; group_name: string; option_id: string; option_name: string; price: number };
 type Modifier = { option_id: string; group_name: string; option_name: string; price: number; qty: number };
 type RoundingMode = "none" | "nearest_whole" | "up_whole" | "down_whole";
@@ -431,7 +431,7 @@ function OrderPage() {
     // Step 2: fetch each group with its options
     const { data: groups, error: groupErr } = await db
       .from("addon_groups")
-      .select("id, name, kitchen_name, max_select, addon_options(id, name, price)")
+      .select("*, addon_options(id, name, price)")
       .in("id", groupIds);
     if (groupErr) { console.error("[addons] addon_groups fetch error:", groupErr.message); return; }
     // Normalise: addon_options may be null if FK not wired in PostgREST
@@ -470,6 +470,20 @@ function OrderPage() {
   const addToOrder = async () => {
     if (!selected) return;
     if (isOffline()) { toast.error(t("err_offline")); return; }
+    // Add-on groups with a minimum must be chosen before the dish can be added.
+    const missing = addonGroups.find(
+      (group) =>
+        Array.from(selectedAddons.values()).filter((a) => a.group_id === group.id).length <
+        (group.min_select ?? 0),
+    );
+    if (missing) {
+      toast.error(
+        lang === "th"
+          ? `กรุณาเลือกอย่างน้อย ${missing.min_select} อย่าง: ${missing.name}`
+          : `Please choose at least ${missing.min_select}: ${missing.name}`,
+      );
+      return;
+    }
     const addonsArr = Array.from(selectedAddons.values());
     const addonPrice = addonsArr.reduce((s, a) => s + a.price, 0);
     // A featured "Today's Special" price applies on every channel — charge it
