@@ -39,6 +39,7 @@ import { Route as ApiPublicQrOrderRouteImport } from './routes/api/public/qr-ord
 import { Route as ApiPublicWalletRouteImport } from './routes/api/public/wallet'
 import { Route as ApiPublicWalletLineRouteImport } from './routes/api/public/wallet-line'
 import { Route as ApiPublicWalletPhoneRouteImport } from './routes/api/public/wallet-phone'
+import { Route as ApiPublicWalletRegisterRouteImport } from './routes/api/public/wallet-register'
 import { Route as LoyaltyClaimTokenRouteImport } from './routes/loyalty/claim.$token'
 import { Route as ApiPublicCheckoutTableCodeRouteImport } from './routes/api/public/checkout.$tableCode'
 import { Route as ApiPublicDailySummaryDateRouteImport } from './routes/api/public/daily-summary.$date'
@@ -196,6 +197,11 @@ const ApiPublicWalletPhoneRoute = ApiPublicWalletPhoneRouteImport.update({
   path: '/api/public/wallet-phone',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWalletRegisterRoute = ApiPublicWalletRegisterRouteImport.update({
+  id: '/api/public/wallet-register',
+  path: '/api/public/wallet-register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoyaltyClaimTokenRoute = LoyaltyClaimTokenRouteImport.update({
   id: '/loyalty/claim/$token',
   path: '/loyalty/claim/$token',
@@ -261,6 +267,7 @@ export interface FileRoutesByFullPath {
   '/api/public/wallet': typeof ApiPublicWalletRoute
   '/api/public/wallet-line': typeof ApiPublicWalletLineRoute
   '/api/public/wallet-phone': typeof ApiPublicWalletPhoneRoute
+  '/api/public/wallet-register': typeof ApiPublicWalletRegisterRoute
   '/loyalty/claim/$token': typeof LoyaltyClaimTokenRoute
   '/api/public/checkout/$tableCode': typeof ApiPublicCheckoutTableCodeRoute
   '/api/public/daily-summary/$date': typeof ApiPublicDailySummaryDateRoute
@@ -298,6 +305,7 @@ export interface FileRoutesByTo {
   '/api/public/wallet': typeof ApiPublicWalletRoute
   '/api/public/wallet-line': typeof ApiPublicWalletLineRoute
   '/api/public/wallet-phone': typeof ApiPublicWalletPhoneRoute
+  '/api/public/wallet-register': typeof ApiPublicWalletRegisterRoute
   '/loyalty/claim/$token': typeof LoyaltyClaimTokenRoute
   '/api/public/checkout/$tableCode': typeof ApiPublicCheckoutTableCodeRoute
   '/api/public/daily-summary/$date': typeof ApiPublicDailySummaryDateRoute
@@ -337,6 +345,7 @@ export interface FileRoutesById {
   '/api/public/wallet': typeof ApiPublicWalletRoute
   '/api/public/wallet-line': typeof ApiPublicWalletLineRoute
   '/api/public/wallet-phone': typeof ApiPublicWalletPhoneRoute
+  '/api/public/wallet-register': typeof ApiPublicWalletRegisterRoute
   '/loyalty/claim/$token': typeof LoyaltyClaimTokenRoute
   '/api/public/checkout/$tableCode': typeof ApiPublicCheckoutTableCodeRoute
   '/api/public/daily-summary/$date': typeof ApiPublicDailySummaryDateRoute
@@ -376,6 +385,7 @@ export interface FileRouteTypes {
     | '/api/public/wallet'
     | '/api/public/wallet-line'
     | '/api/public/wallet-phone'
+    | '/api/public/wallet-register'
     | '/loyalty/claim/$token'
     | '/api/public/checkout/$tableCode'
     | '/api/public/daily-summary/$date'
@@ -413,6 +423,7 @@ export interface FileRouteTypes {
     | '/api/public/wallet'
     | '/api/public/wallet-line'
     | '/api/public/wallet-phone'
+    | '/api/public/wallet-register'
     | '/loyalty/claim/$token'
     | '/api/public/checkout/$tableCode'
     | '/api/public/daily-summary/$date'
@@ -451,6 +462,7 @@ export interface FileRouteTypes {
     | '/api/public/wallet'
     | '/api/public/wallet-line'
     | '/api/public/wallet-phone'
+    | '/api/public/wallet-register'
     | '/loyalty/claim/$token'
     | '/api/public/checkout/$tableCode'
     | '/api/public/daily-summary/$date'
@@ -471,6 +483,7 @@ export interface RootRouteChildren {
   ApiPublicWalletRoute: typeof ApiPublicWalletRoute
   ApiPublicWalletLineRoute: typeof ApiPublicWalletLineRoute
   ApiPublicWalletPhoneRoute: typeof ApiPublicWalletPhoneRoute
+  ApiPublicWalletRegisterRoute: typeof ApiPublicWalletRegisterRoute
   LoyaltyClaimTokenRoute: typeof LoyaltyClaimTokenRoute
   ApiPublicCheckoutTableCodeRoute: typeof ApiPublicCheckoutTableCodeRoute
   ApiPublicDailySummaryDateRoute: typeof ApiPublicDailySummaryDateRoute
@@ -691,6 +704,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWalletPhoneRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/wallet-register': {
+      id: '/api/public/wallet-register'
+      path: '/api/public/wallet-register'
+      fullPath: '/api/public/wallet-register'
+      preLoaderRoute: typeof ApiPublicWalletRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/loyalty/claim/$token': {
       id: '/loyalty/claim/$token'
       path: '/loyalty/claim/$token'
@@ -794,6 +814,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWalletRoute: ApiPublicWalletRoute,
   ApiPublicWalletLineRoute: ApiPublicWalletLineRoute,
   ApiPublicWalletPhoneRoute: ApiPublicWalletPhoneRoute,
+  ApiPublicWalletRegisterRoute: ApiPublicWalletRegisterRoute,
   LoyaltyClaimTokenRoute: LoyaltyClaimTokenRoute,
   ApiPublicCheckoutTableCodeRoute: ApiPublicCheckoutTableCodeRoute,
   ApiPublicDailySummaryDateRoute: ApiPublicDailySummaryDateRoute,

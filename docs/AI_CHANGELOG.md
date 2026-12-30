@@ -1,5 +1,21 @@
 # Shared AI Change Log
 
+## 2026-12-30 — Member signup on the table LINE screen (approved; awaiting merge and publish)
+
+- Agent: Claude Code (requested by Jenerae).
+- Scope: signup is optional and never part of the scan steps. A small banner on the QR menu (hidden for members, staff mode and a non-empty basket) opens the form (name, phone, optional birthday). New `/api/public/wallet-register` verifies the LINE token; an existing membership links only when phone and name both match. No signup points, no database change.
+- Approval: Tony approved customer signup on 2026-12-30, relayed by Jenerae. AGENTS.md updated.
+- Verification: build with regression suite; browser test with mocked LINE and API.
+- Delivery: not merged or published. Real phone and real data not tested.
+- Follow-up: the older `/api/public/wallet-phone` still links by phone alone.
+
+## 2026-12-30 — One Add Friend tap on the table LINE screen
+
+- Agent: Claude Code (requested by Jenerae).
+- Decision: customers were confused by seeing the same button again. Inside the LIFF app the friend popup now opens by itself and then the menu; after returning to the browser the screen shows only "สั่งอาหาร / Order".
+- Verification: build with regression suite; browser test with a mocked LIFF.
+- Delivery: awaiting merge and publish; needs a real-phone test.
+
 ## 2026-12-30 — Fix: Add Friend LINE left customers in the chat
 
 - Agent: Claude Code (reported by Jenerae with a phone recording).
