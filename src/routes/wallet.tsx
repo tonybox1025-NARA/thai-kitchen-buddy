@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -122,7 +122,6 @@ function WalletRoute() {
 
 function LineGate({ back }: { back: string }) {
   const inLine = /\bLine\//i.test(navigator.userAgent);
-  const tapped = useRef(false);
   const toMenu = () => window.location.replace(`${back}${back.includes("?") ? "&" : "?"}lg=1`);
 
   // Inside LINE the customer is already signed in: record their LINE identity,
@@ -145,19 +144,24 @@ function LineGate({ back }: { back: string }) {
         if ((await liff.getFriendship()).friendFlag) toMenu();
       } catch { /* LINE is optional: the buttons still work */ }
     })();
-    // Coming back from the add-friend screen continues to the menu.
-    const onVisible = () => { if (tapped.current && document.visibilityState === "visible") toMenu(); };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
 
-  const addFriend = () => {
+  // Inside LINE, ask to add the shop in a popup over this page. Opening the
+  // line.me add-friend URL instead closes this page and strands the customer in
+  // the chat. Whatever happens, the customer ends up on the menu.
+  const addFriend = async () => {
     if (!inLine) {
       window.location.href = `https://liff.line.me/${LINE_LIFF_ID}?back=${encodeURIComponent(back)}`;
       return;
     }
-    tapped.current = true;
-    window.location.href = LINE_OA_ADD_FRIEND_URL;
+    try {
+      const liff = await loadLiff();
+      await liff.init({ liffId: LINE_LIFF_ID });
+      await liff.requestFriendship();
+    } catch (error) {
+      console.error("LINE add friend failed", error);
+    }
+    toMenu();
   };
 
   return (

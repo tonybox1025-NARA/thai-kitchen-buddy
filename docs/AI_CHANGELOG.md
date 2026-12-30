@@ -1,5 +1,13 @@
 # Shared AI Change Log
 
+## 2026-12-30 — Fix: Add Friend LINE left customers in the chat
+
+- Agent: Claude Code (reported by Jenerae with a phone recording).
+- Scope: `wallet.tsx` table gate. The earlier entry below is published and live.
+- Decision: opening the line.me add-friend URL inside LIFF closed the page and stranded the customer. Use `liff.requestFriendship()` (popup over the page), then always continue to the menu, also on error.
+- Verification: build with regression suite; browser test with a mocked LIFF (success and error).
+- Delivery: awaiting merge and publish; needs a real-phone test. The popup needs the LINE Login channel linked to the OA and LIFF size Full.
+
 ## 2026-12-30 — LINE add-friend screen before the customer QR menu (approved; awaiting merge and publish)
 
 - Agent: Claude Code (requested by Jenerae).
