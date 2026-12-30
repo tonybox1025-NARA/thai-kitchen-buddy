@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Heart, Loader2, Gift, Cake, Home, MessageCircle, Check, UserPlus } from
 import { walletToken, LINE_LIFF_ID, LINE_OA_ADD_FRIEND_URL } from "@/lib/wallet";
 
 export const Route = createFileRoute("/wallet")({
-  component: WalletPage,
+  component: WalletRoute,
   head: () => ({
     meta: [
       { title: "LONMOH · สมาชิก" },
@@ -99,6 +99,88 @@ function idTokenExpired(token: string | null | undefined): boolean {
   } catch {
     return true;
   }
+}
+
+// Table QR visitors get a one-button add-friend screen instead of the wallet.
+// Only same-site table menu paths are accepted as the return address.
+const MENU_PATH = /^\/menu\/[A-Za-z0-9%_.~-]+(\?[A-Za-z0-9%_.~&=-]*)?$/;
+
+function menuPathFromUrl(): string | null {
+  const query = new URLSearchParams(window.location.search);
+  // LIFF first lands on the endpoint with the original query inside liff.state.
+  const state = new URLSearchParams((query.get("liff.state") ?? "").replace(/^[^?]*\?/, ""));
+  const back = query.get("back") ?? state.get("back");
+  return back && MENU_PATH.test(back) ? back : null;
+}
+
+function WalletRoute() {
+  const [back, setBack] = useState<string | null | undefined>(undefined);
+  useEffect(() => setBack(menuPathFromUrl()), []);
+  if (back === undefined) return null;
+  return back ? <LineGate back={back} /> : <WalletPage />;
+}
+
+function LineGate({ back }: { back: string }) {
+  const inLine = /\bLine\//i.test(navigator.userAgent);
+  const tapped = useRef(false);
+  const toMenu = () => window.location.replace(`${back}${back.includes("?") ? "&" : "?"}lg=1`);
+
+  // Inside LINE the customer is already signed in: record their LINE identity,
+  // and go straight to the menu if they are already a friend of the shop.
+  useEffect(() => {
+    if (!inLine) return;
+    void (async () => {
+      try {
+        const liff = await loadLiff();
+        await liff.init({ liffId: LINE_LIFF_ID });
+        if (!liff.isLoggedIn()) return;
+        const idToken = liff.getIDToken();
+        if (idToken && !idTokenExpired(idToken)) {
+          await fetch("/api/public/wallet-line", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ guest_token: walletToken(), id_token: idToken }),
+          });
+        }
+        if ((await liff.getFriendship()).friendFlag) toMenu();
+      } catch { /* LINE is optional: the buttons still work */ }
+    })();
+    // Coming back from the add-friend screen continues to the menu.
+    const onVisible = () => { if (tapped.current && document.visibilityState === "visible") toMenu(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+
+  const addFriend = () => {
+    if (!inLine) {
+      window.location.href = `https://liff.line.me/${LINE_LIFF_ID}?back=${encodeURIComponent(back)}`;
+      return;
+    }
+    tapped.current = true;
+    window.location.href = LINE_OA_ADD_FRIEND_URL;
+  };
+
+  return (
+    <div className="relative min-h-dvh grid place-items-center overflow-hidden bg-[#FFF6EE] p-6">
+      <div aria-hidden className="absolute -top-24 -right-20 h-72 w-72 rounded-full bg-[#D65527]/10" />
+      <div aria-hidden className="absolute -bottom-28 -left-24 h-80 w-80 rounded-full bg-[#D65527]/10" />
+      <div aria-hidden className="absolute bottom-24 -right-10 h-28 w-28 rounded-full bg-[#06C755]/10" />
+
+      <div className="relative w-full max-w-xs rounded-[2rem] bg-white px-6 pb-6 pt-8 text-center shadow-xl shadow-[#D65527]/10">
+        <img src="/icon-512.png" alt="LONMOH" className="mx-auto h-40 w-40 rounded-full border-4 border-[#D65527]/20 object-cover" />
+        <h1 className="mt-4 text-4xl font-black tracking-wider text-[#D65527]">LONMOH</h1>
+        <div aria-hidden className="mx-auto mt-3 h-1 w-12 rounded-full bg-[#D65527]/40" />
+        <button type="button" onClick={addFriend}
+          className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#06C755] text-lg font-bold text-white shadow-lg shadow-[#06C755]/30 transition-transform active:scale-[0.97]">
+          <MessageCircle className="h-6 w-6 fill-white" />
+          Add Friend LINE
+        </button>
+        <button type="button" onClick={toMenu} className="mt-3 h-10 px-4 text-sm text-muted-foreground underline underline-offset-4">
+          ข้าม / Skip
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function WalletPage() {

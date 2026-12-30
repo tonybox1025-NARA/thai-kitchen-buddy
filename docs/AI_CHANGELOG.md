@@ -1,5 +1,14 @@
 # Shared AI Change Log
 
+## 2026-12-30 — LINE add-friend screen before the customer QR menu (approved; awaiting merge and publish)
+
+- Agent: Claude Code (requested by Jenerae).
+- Scope: first visit to `/menu/<table>` goes to a one-button "Add Friend LINE" screen on `/wallet?back=...` (with Skip), then returns to the menu. Inside LINE the LINE identity is saved to the member card. Not linked to the table order. No database change.
+- Approval: Tony approved on 2026-12-30 (relayed by Jenerae, who was with him). AGENTS.md rule updated; loyalty selection and payment stay on SUNMI.
+- Git: `claude/qr-line-button-20261230` on the `jeneraeda-del` fork (canonical push is denied), opened as a pull request.
+- Delivery: not pushed, merged or published. Real LINE login and add-friend return not tested on a phone.
+- Follow-up: to open LINE straight from the camera scan, the printed QR URL must change to the liff.line.me link (POS app update).
+
 ## 2026-12-19 — Release add-on minimum-choices on Android v1.1.99
 
 - Agent: Claude Opus 4.8.

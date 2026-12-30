@@ -580,6 +580,22 @@ function CustomerMenu() {
   const catBarRef = useRef<HTMLDivElement>(null);
   const tr = T[lang];
 
+  // First visit to a table goes through the LINE add-friend screen, which sends
+  // the customer back with lg=1 whether they add the shop or skip.
+  useEffect(() => {
+    if (crewMode) return;
+    const key = `lonmoh:line-gate:${tableCode}`;
+    const passed = new URLSearchParams(window.location.search).get("lg") === "1";
+    try {
+      if (passed) sessionStorage.setItem(key, "1");
+      if (passed || sessionStorage.getItem(key) === "1") return;
+    } catch {
+      if (passed) return;
+    }
+    const back = window.location.pathname + window.location.search;
+    window.location.replace(`/wallet?back=${encodeURIComponent(back)}`);
+  }, [tableCode, crewMode]);
+
   // A fixed table QR may begin without an order id. Once the server resolves
   // the table, pin this browser to that immutable order id so later rounds
   // follow the same bill even if staff moves the table.
