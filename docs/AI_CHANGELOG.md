@@ -1,5 +1,12 @@
 # Shared AI Change Log
 
+## 2026-12-30 — One Add Friend tap on the table LINE screen
+
+- Agent: Claude Code (requested by Jenerae).
+- Decision: customers were confused by seeing the same button again. Inside the LIFF app the friend popup now opens by itself and then the menu; after returning to the browser the screen shows only "สั่งอาหาร / Order".
+- Verification: build with regression suite; browser test with a mocked LIFF.
+- Delivery: awaiting merge and publish; needs a real-phone test.
+
 ## 2026-12-30 — Fix: Add Friend LINE left customers in the chat
 
 - Agent: Claude Code (reported by Jenerae with a phone recording).
