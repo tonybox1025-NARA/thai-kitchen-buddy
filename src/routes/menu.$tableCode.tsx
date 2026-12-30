@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LINE_LIFF_ID } from "@/lib/wallet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -1041,10 +1042,25 @@ function CustomerMenu() {
       </div>
     );
 
+  // Optional signup banner. Hidden while the basket has items, because leaving
+  // this page would empty it.
+  let isMember = false;
+  try { isMember = localStorage.getItem("lonmoh:member") === "1"; } catch { /* ignore */ }
+  const joinQuery = `join=1&back=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+  const joinHref = /\bLine\//i.test(navigator.userAgent)
+    ? `/wallet?${joinQuery}`
+    : `https://liff.line.me/${LINE_LIFF_ID}?${joinQuery}`;
+
   return (
     <div className="min-h-screen bg-background pb-24">
       {/* ── Header ── */}
       <header className="sticky top-0 z-20 bg-card/95 backdrop-blur border-b">
+        {!crewMode && !isMember && cart.length === 0 && (
+          <a href={joinHref} className="flex h-9 items-center justify-center gap-1.5 bg-[#06C755] px-3 text-sm font-semibold text-white">
+            {lang === "th" ? "สมัครสมาชิก สะสมแต้ม" : "Join member, earn points"}
+            <span aria-hidden>›</span>
+          </a>
+        )}
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
           {crewMode && (
             <Button

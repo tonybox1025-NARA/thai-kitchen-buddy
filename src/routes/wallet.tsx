@@ -117,52 +117,115 @@ function WalletRoute() {
   const [back, setBack] = useState<string | null | undefined>(undefined);
   useEffect(() => setBack(menuPathFromUrl()), []);
   if (back === undefined) return null;
-  return back ? <LineGate back={back} /> : <WalletPage />;
+  // join=1 is the signup banner on the menu; without it this is the add-friend step.
+  const query = new URLSearchParams(window.location.search);
+  const join = `${query.get("join") ?? ""}${query.get("liff.state") ?? ""}`;
+  return back ? <LineGate back={back} join={join === "1" || join.includes("join=1")} /> : <WalletPage />;
 }
 
-function LineGate({ back }: { back: string }) {
+function LineGate({ back, join }: { back: string; join: boolean }) {
   const inLine = /\bLine\//i.test(navigator.userAgent);
   const toMenu = () => window.location.replace(`${back}${back.includes("?") ? "&" : "?"}lg=1`);
 
-  // Inside LINE the customer is already signed in: record their LINE identity,
-  // and go straight to the menu if they are already a friend of the shop.
+  // The customer taps "Add Friend" once. Inside the LINE app the popup then opens
+  // by itself and the menu follows, so they never face the same button twice.
+  const addedKey = `lonmoh:line-add-tapped:${back.split("?")[0]}`;
+  const [tapped, setTapped] = useState(() => {
+    try { return Date.now() - Number(localStorage.getItem(addedKey) ?? 0) < 3 * 60 * 60 * 1000; } catch { return false; }
+  });
+  const [busy, setBusy] = useState(inLine);
+  // Signup form, only when the customer asks for it from the menu banner.
+  const [form, setForm] = useState<{ idToken: string } | null>(null);
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [birthday, setBirthday] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Hides the signup banner on this phone.
+  const rememberMember = () => { try { localStorage.setItem("lonmoh:member", "1"); } catch { /* ignore */ } };
+
+  const register = async (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    if (!form) return;
+    setSaving(true);
+    setFormError(null);
+    const res = await fetch("/api/public/wallet-register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_token: form.idToken, full_name: fullName, phone, birthday: birthday || undefined }),
+    }).catch(() => null);
+    if (res?.ok) { rememberMember(); return toMenu(); }
+    const data = await res?.json().catch(() => null);
+    setFormError(data?.error ?? "ลองใหม่อีกครั้ง / Please try again");
+    setSaving(false);
+  };
+
   useEffect(() => {
     if (!inLine) return;
     void (async () => {
+      let signupToken: string | null = null;
       try {
         const liff = await loadLiff();
         await liff.init({ liffId: LINE_LIFF_ID });
-        if (!liff.isLoggedIn()) return;
-        const idToken = liff.getIDToken();
-        if (idToken && !idTokenExpired(idToken)) {
-          await fetch("/api/public/wallet-line", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ guest_token: walletToken(), id_token: idToken }),
-          });
+        // A table QR opened in LINE's own browser is not the LIFF app yet.
+        if (!liff.isInClient()) { setBusy(false); return; }
+        if (liff.isLoggedIn()) {
+          const idToken = liff.getIDToken();
+          if (idToken && !idTokenExpired(idToken)) {
+            const res = await fetch("/api/public/wallet-line", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ guest_token: walletToken(), id_token: idToken }),
+            }).catch(() => null);
+            const data = res?.ok ? await res.json().catch(() => null) : null;
+            if (data?.member?.phone) rememberMember();
+            else if (data?.member) signupToken = idToken;
+          }
         }
-        if ((await liff.getFriendship()).friendFlag) toMenu();
-      } catch { /* LINE is optional: the buttons still work */ }
+        if (join && signupToken) { setForm({ idToken: signupToken }); return; }
+        const friend = join || await liff.getFriendship().then((f: any) => !!f.friendFlag).catch(() => false);
+        // Opening the line.me add-friend URL would close this page, so use the popup.
+        if (!friend) await liff.requestFriendship();
+      } catch (error) {
+        console.error("LINE add friend failed", error);
+      }
+      toMenu();
     })();
   }, []);
 
-  // Inside LINE, ask to add the shop in a popup over this page. Opening the
-  // line.me add-friend URL instead closes this page and strands the customer in
-  // the chat. Whatever happens, the customer ends up on the menu.
-  const addFriend = async () => {
-    if (!inLine) {
-      window.location.href = `https://liff.line.me/${LINE_LIFF_ID}?back=${encodeURIComponent(back)}`;
-      return;
-    }
-    try {
-      const liff = await loadLiff();
-      await liff.init({ liffId: LINE_LIFF_ID });
-      await liff.requestFriendship();
-    } catch (error) {
-      console.error("LINE add friend failed", error);
-    }
-    toMenu();
+  const addFriend = () => {
+    if (join) { window.location.href = `https://liff.line.me/${LINE_LIFF_ID}?join=1&back=${encodeURIComponent(back)}`; return; }
+    try { localStorage.setItem(addedKey, String(Date.now())); } catch { /* ignore */ }
+    // Delay the button swap so it does not flash before LINE opens.
+    window.setTimeout(() => setTapped(true), 800);
+    window.location.href = `https://liff.line.me/${LINE_LIFF_ID}?back=${encodeURIComponent(back)}`;
   };
+
+  if (form) {
+    return (
+      <div className="min-h-dvh grid place-items-center bg-[#FFF6EE] p-6">
+        <form onSubmit={register} className="w-full max-w-xs space-y-3 rounded-[2rem] bg-white px-6 pb-6 pt-8 shadow-xl shadow-[#D65527]/10">
+          <img src="/icon-512.png" alt="LONMOH" className="mx-auto h-24 w-24 rounded-full object-cover" />
+          <h1 className="text-center text-xl font-black text-[#D65527]">สมัครสมาชิก / Join</h1>
+          <div><Label htmlFor="gate-name">ชื่อ / Name</Label>
+            <Input id="gate-name" required minLength={2} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
+          <div><Label htmlFor="gate-phone">เบอร์โทร / Phone</Label>
+            <Input id="gate-phone" required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          <div><Label htmlFor="gate-birthday">วันเกิด / Birthday (ไม่บังคับ)</Label>
+            <Input id="gate-birthday" type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} /></div>
+          {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+          <button type="submit" disabled={saving} className="flex h-12 w-full items-center justify-center rounded-full bg-[#D65527] text-base font-bold text-white disabled:opacity-60">
+            {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : "สมัครสมาชิก / Join"}
+          </button>
+          <p className="text-center text-[11px] text-muted-foreground">ร้านเก็บข้อมูลนี้และบัญชี LINE เพื่อระบบสมาชิก</p>
+          <button type="button" onClick={toMenu} className="h-10 w-full text-sm text-muted-foreground underline underline-offset-4">
+            ข้าม / Skip
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-dvh grid place-items-center overflow-hidden bg-[#FFF6EE] p-6">
@@ -174,14 +237,25 @@ function LineGate({ back }: { back: string }) {
         <img src="/icon-512.png" alt="LONMOH" className="mx-auto h-40 w-40 rounded-full border-4 border-[#D65527]/20 object-cover" />
         <h1 className="mt-4 text-4xl font-black tracking-wider text-[#D65527]">LONMOH</h1>
         <div aria-hidden className="mx-auto mt-3 h-1 w-12 rounded-full bg-[#D65527]/40" />
-        <button type="button" onClick={addFriend}
-          className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#06C755] text-lg font-bold text-white shadow-lg shadow-[#06C755]/30 transition-transform active:scale-[0.97]">
-          <MessageCircle className="h-6 w-6 fill-white" />
-          Add Friend LINE
-        </button>
-        <button type="button" onClick={toMenu} className="mt-3 h-10 px-4 text-sm text-muted-foreground underline underline-offset-4">
-          ข้าม / Skip
-        </button>
+        {busy ? (
+          <Loader2 className="mx-auto mt-7 h-10 w-10 animate-spin text-[#06C755]" />
+        ) : tapped && !join ? (
+          <button type="button" onClick={toMenu}
+            className="mt-7 flex h-14 w-full items-center justify-center rounded-full bg-[#D65527] text-lg font-bold text-white shadow-lg shadow-[#D65527]/30 active:scale-[0.97]">
+            สั่งอาหาร / Order
+          </button>
+        ) : (
+          <button type="button" onClick={addFriend}
+            className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#06C755] text-lg font-bold text-white shadow-lg shadow-[#06C755]/30 transition-transform active:scale-[0.97]">
+            <MessageCircle className="h-6 w-6 fill-white" />
+            {join ? "สมัครผ่าน LINE" : "Add Friend LINE"}
+          </button>
+        )}
+        {(busy || join || !tapped) && (
+          <button type="button" onClick={toMenu} className="mt-3 h-10 px-4 text-sm text-muted-foreground underline underline-offset-4">
+            ข้าม / Skip
+          </button>
+        )}
       </div>
     </div>
   );
