@@ -1,5 +1,12 @@
 # Shared AI Change Log
 
+## 2027-01-02 — Item-sales feed no longer counts fully refunded bills
+
+- Agent: Claude Code (approved by Tony).
+- Found: on 2026-12-31 a wrong-table bill was refunded and rung up again; `/api/public/item-sales/:date` returned both, so a Manager re-import showed the sale and its stock use twice. The batch already saved in Manager did not include it.
+- Scope: the feed takes `paid` and `partial_refund` bills only. Partial refunds are unchanged. No database change, no Android release. Food that is cooked and then fully refunded is no longer auto-deducted and belongs in Waste Log.
+- Guard: `scripts/verify-item-sales-refunds.mjs`, added to `verify:regressions`.
+
 ## 2026-12-30 — Member signup on the table LINE screen (approved; awaiting merge and publish)
 
 - Agent: Claude Code (requested by Jenerae).
