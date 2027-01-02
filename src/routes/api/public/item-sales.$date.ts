@@ -5,7 +5,9 @@ import { bangkokDayUtcBounds } from "@/lib/business-day";
 
 // Per-item sales for a business day, so the LONMOH Manager app can compute actual
 // food cost (qty sold × recipe cost). Read-only aggregate over paid, non-test
-// bills; voided line items excluded. Same key + CORS as daily-summary. Dormant
+// bills; voided line items excluded. Fully refunded bills are excluded too: a
+// wrong-table bill is refunded and rung up again, so counting both doubled the
+// sale and the stock deduction (food cooked and then refunded goes to Waste Log). Same key + CORS as daily-summary. Dormant
 // until this POS goes live — returns has_data:false while sales run through MERI.
 const SYNC_KEY = "lm-sync-2f9a7c3e8b14";
 const CORS = {
@@ -163,7 +165,7 @@ export const Route = createFileRoute("/api/public/item-sales/$date")({
             .from("bills")
             .select("order_id")
             .in("shift_id", shiftIds)
-            .in("status", ["paid", "partial_refund", "refunded"])
+            .in("status", ["paid", "partial_refund"])
             .not("is_test", "is", true),
           sb.from("staff_tab_charges").select("order_id").in("shift_id", shiftIds).neq("status", "voided"),
         ]);
